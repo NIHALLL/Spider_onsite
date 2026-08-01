@@ -91,6 +91,14 @@ CUSTOM_CSS = """
     --text-muted: #8A93A6;
 }
 
+/* Reserve scrollbar gutter so content doesn't shift horizontally
+   when a taller component (recording waveform, audio player) pushes
+   the page past the viewport height. */
+html {
+    overflow-y: scroll;
+    scrollbar-gutter: stable;
+}
+
 .gradio-container {
     background:
         radial-gradient(circle at 15% 8%, rgba(245,162,76,0.10), transparent 40%),
@@ -156,10 +164,17 @@ CUSTOM_CSS = """
     font-weight: 600;
 }
 
-/* Signature element: pulsing gradient ring around the mic recorder */
+/* Signature element: pulsing gradient ring around the mic recorder.
+   min-height reserves space for the tallest state this component
+   reaches (recording waveform + trim/cancel controls, or the
+   played-back clip with download/share/trim icons) so the layout
+   never jumps between idle -> recording -> review. Transition makes
+   any remaining size change animate smoothly instead of snapping. */
 #mic-wrapper {
     position: relative;
     padding: 2rem !important;
+    min-height: 260px;
+    transition: min-height 0.25s ease;
 }
 #mic-wrapper::before {
     content: "";
@@ -178,6 +193,13 @@ CUSTOM_CSS = """
 @keyframes pulse-ring {
     0%, 100% { opacity: 0.35; }
     50% { opacity: 0.75; }
+}
+
+/* Pin the actual recorder component's height so the internal Gradio
+   waveform/timer view doesn't resize its parent on state change. */
+#mic-recorder {
+    min-height: 220px;
+    transition: min-height 0.25s ease;
 }
 
 #ask-btn {
@@ -200,6 +222,7 @@ CUSTOM_CSS = """
 #results-row .glass-panel {
     padding: 1.8rem 2rem !important;
     min-height: 220px;
+    transition: min-height 0.25s ease;
 }
 #results-row label span {
     font-family: 'Space Grotesk', sans-serif !important;
@@ -221,8 +244,13 @@ CUSTOM_CSS = """
     min-height: 160px !important;
 }
 
+/* Reserve height for both the empty state and the loaded/autoplay
+   waveform player so the answer audio popping in doesn't shift
+   the page either. */
 #audio-panel {
     padding: 1.6rem 2rem !important;
+    min-height: 180px;
+    transition: min-height 0.25s ease;
 }
 #audio-panel label span {
     font-family: 'Space Grotesk', sans-serif !important;
@@ -252,7 +280,13 @@ with gr.Blocks(title="IGNOU Voice Assistant", css=CUSTOM_CSS, theme=gr.themes.Ba
         )
 
         with gr.Column(elem_id="mic-wrapper"):
-            mic_input = gr.Audio(sources=["microphone"], type="filepath", label="Record your question", visible=True)
+            mic_input = gr.Audio(
+                sources=["microphone"],
+                type="filepath",
+                label="Record your question",
+                visible=True,
+                elem_id="mic-recorder",
+            )
         text_input = gr.Textbox(label="Type your question", placeholder="e.g. How do I apply for admission at IGNOU?", visible=False)
 
         mode_selector.change(

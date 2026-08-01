@@ -31,7 +31,8 @@ from pyq_retriever import (
     get_session_choice, ALL_SESSIONS, SOME_SESSIONS,
 )
 from pdf_content import get_paper_text
-from retrival import load_model_and_collection, retrieve
+from retrival import load_model_and_collection
+from hybrid_retrieval import build_bm25_index, retrieve_hybrid
 from tts import synthesize_speech
 from stt import transcribe_audio
 
@@ -81,6 +82,9 @@ class AgentState(TypedDict):
 # ---------------------------------------------------------------------------
 print("Loading embedding model and ChromaDB collection...")
 _embed_model, _collection = load_model_and_collection()
+
+print("Building BM25 index over website corpus...")
+_bm25, _bm25_chunks = build_bm25_index()
 
 print("Loading PYQ catalog...")
 _pyq_catalog = load_catalog(PYQ_CATALOG_PATH)
@@ -153,7 +157,10 @@ def retrieve_pyq_node(state: AgentState) -> AgentState:
 # ---------------------------------------------------------------------------
 def retrieve_info_node(state: AgentState) -> AgentState:
     _, section, query = state["route"]
-    results = retrieve(query, _embed_model, _collection, k=8, section_filter=section)
+    results = retrieve_hybrid(
+        query, _embed_model, _collection, _bm25, _bm25_chunks,
+        k=8, section_filter=section,
+    )
     return {**state, "retrieved_chunks": results}
 
 
